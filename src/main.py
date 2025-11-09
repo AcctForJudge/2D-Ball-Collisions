@@ -1,7 +1,7 @@
 import pygame
 from random import randrange
 
-gravity_y = 4
+gravity_y = 4#4
 bounce_stop = 0.3 # stop bouncing after colliding
 num_balls = 30
 # classes
@@ -46,18 +46,24 @@ class Ball2D:
             self.pos.y = self.radius
 
 class Rectangle:
+    # center, total width and height
     def __init__(self, pos_x, pos_y, width, height):
         self.x = pos_x
         self.y = pos_y
         self.width = width
         self.height = height
         
+        self.left = pos_x - width / 2
+        self.right = pos_x + width / 2
+        self.top = pos_y - height / 2
+        self.bottom = pos_y + height / 2
+        
     def contains(self, ball: Ball2D):
-        return self.x - self.width / 2 <= ball.pos.x and self.x + self.width / 2 >= ball.pos.x \
-            and self.y - self.height / 2 <= ball.pos.y and self.y + self.height / 2 >= ball.pos.y
+        return self.left <= ball.pos.x and self.right >= ball.pos.x \
+            and self.top <= ball.pos.y and self.bottom >= ball.pos.y
     
     def intersects(self, other):
-        pass
+        return (self.left < other.left or other.right < self.left or self.bottom < other.top or other.bottom < self.top)
 
 class Quadtree:
     def __init__(self, boundary: Rectangle, capacity = 4):
@@ -100,9 +106,26 @@ class Quadtree:
         
         self.divided = True
     
-    def query_range(range: Rectangle):
-        pass
-    
+    def query_range(self, range_: Rectangle):
+        points_in_range = []
+        
+        if not self.boundary.intersects(range_):
+            return points_in_range
+        
+        for p in self.points:
+            if range_.contains(p):
+                points_in_range.append(p)
+        
+        if not self.divided:
+            return points_in_range
+        
+        points_in_range += self.nw.query_range(range_)
+        points_in_range += self.ne.query_range(range_)
+        points_in_range += self.sw.query_range(range_)
+        points_in_range += self.se.query_range(range_)
+
+        return points_in_range
+        
     def draw(self):
         pygame.draw.rect(screen, pygame.Color("white"), pygame.Rect(self.boundary.x - self.boundary.width / 2, self.boundary.y - self.boundary.height / 2, self.boundary.width, self.boundary.height), 1)
         if self.divided:
@@ -162,9 +185,10 @@ for i in range(num_balls):
                 pygame.Color(randrange(100, 255), randrange(100, 255), randrange(100, 255), 1), 1)
     balls.append(ball)
 
+cont = "y"
 while running:
     screen.fill("black")
-    qt = Quadtree(Rectangle(width / 2, height / 2, width, height), 4)
+    # qt = Quadtree(Rectangle(width / 2, height / 2, width, height), 4)
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
@@ -175,9 +199,9 @@ while running:
         #     balls.append(ball)
             # print(len(qt.points))
 
-    for ball in balls:
-        qt.insert(ball)
-        pygame.draw.circle(screen, ball.color, ball.pos, ball.radius)
+    # for ball in balls:
+    #     qt.insert(ball)
+    #     pygame.draw.circle(screen, ball.color, ball.pos, ball.radius)
     # ball1.process(dt)
     # ball2.process(dt)
     # for ball in balls:
@@ -185,15 +209,29 @@ while running:
     #         if other_ball is not ball:
     # if are_colliding(ball1, ball2):
     #     collide(ball1, ball2)
-    # for ball in balls:
-    #     ball.process(dt)
-    #     qt.insert(ball)
-    #     # print(len(qt.points))
-    #     for other_ball in balls:
-    #         if other_ball != ball:
-    #             if are_colliding(ball, other_ball):
-    #                 collide(ball, other_ball)
-    qt.draw()   
+    rectang = Rectangle(width / 2, 300, 400, 400)
+    for ball in balls:
+        ball.process(dt)
+        # qt.insert(ball)
+        for other_ball in balls:
+            if other_ball != ball:
+                if are_colliding(ball, other_ball):
+                    collide(ball, other_ball)
+    # qt.draw()   
+    
+    # points = qt.query_range(rectang)
+    # print(len(points))
+    # for point in points:
+        # b = Ball2D(point.mass, point.radius + 1, point.pos, pygame.Color("white"), point.bounce)
+        # b.process(dt)
+    
+    # if points != []:
+    #     while True:
+    #         cont = input("continue?: ")
+    #         if cont == "y":
+    #             break
+        
+    # pygame.draw.rect(screen, pygame.Color("red"), pygame.Rect(rectang.x - rectang.width / 2, rectang.y - rectang.height / 2, rectang.width, rectang.height), 1)
     pygame.display.flip()
     dt = clock.tick(60) / 1000
     # print(balls[0].pos)
